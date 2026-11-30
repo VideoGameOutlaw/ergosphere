@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Ergosphere is a real-time Kerr black hole rendered by integrating null geodesics per pixel in a WebGL2 fragment shader."
+    />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <title>Ergosphere — Kerr null-geodesic ray tracer</title>
+  </head>
+  <body>
+    <main id="app">
+      <canvas
+        id="view"
+        tabindex="0"
+        role="application"
+        aria-describedby="canvas-help"
+        aria-label="Interactive black hole. Drag to orbit, scroll or use keys to zoom."
+      ></canvas>
+      <p id="canvas-help" hidden>Drag to orbit. Scroll or pinch to zoom. Arrow keys orbit, plus and minus zoom, zero resets, Escape closes the instrument.</p>
+      <div class="plate-frame" aria-hidden="true"></div>
+
+      <header class="masthead">
+        <div class="wordmark">ERGOSPHERE</div>
+        <div class="sub">KERR NULL-GEODESIC RAY TRACER</div>
+      </header>
+
+      <section class="readout" aria-label="Instrument readout">
+        <div class="ro-grid">
+          <span class="ro-k">SPIN a</span><span class="ro-v" id="ro-spin">—</span>
+          <span class="ro-k">HORIZON r₊</span><span class="ro-v" id="ro-horizon">—</span>
+          <span class="ro-k">ISCO</span><span class="ro-v" id="ro-isco">—</span>
+          <span class="ro-k">PHOTON PRO</span><span class="ro-v" id="ro-photon-pro">—</span>
+          <span class="ro-k">PHOTON RETRO</span><span class="ro-v" id="ro-photon-retro">—</span>
+        </div>
+        <div class="ro-pointer">
+          <span class="ro-k">g AT POINTER</span>
+          <span class="ro-v" id="ro-g">—</span>
+          <span class="ro-k">z</span>
+          <span class="ro-v" id="ro-z">—</span>
+          <span class="ro-swatch" id="ro-swatch" aria-hidden="true"></span>
+        </div>
+      </section>
+
+      <div class="hint" id="hint">DRAG ORBIT · SCROLL / PINCH ZOOM</div>
+
+      <button
+        id="controls-toggle"
+        class="controls-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="controls"
+      >
+        CONTROLS
+      </button>
+
+      <aside id="controls" class="controls" aria-label="Instrument controls" hidden>
+        <div class="controls-head">
+          <span>INSTRUMENT</span>
+          <button id="reset" class="text-button" type="button">RESET</button>
+        </div>
+
+        <section class="block" aria-labelledby="presets-label">
+          <div class="block-label" id="presets-label">PRESETS</div>
+          <div class="presets">
+            <button class="preset" type="button" data-preset="schwarzschild">SCHWARZSCHILD</button>
+            <button class="preset" type="button" data-preset="extremal">NEAR-EXTREMAL</button>
+            <button class="preset" type="button" data-preset="edge">EDGE-ON</button>
+            <button class="preset" type="button" data-preset="face">FACE-ON</button>
+            <button class="preset" type="button" data-preset="naked">NAKED SKY</button>
+          </div>
+        </section>
+
+        <section class="block" aria-labelledby="geometry-label">
+          <div class="block-label" id="geometry-label">SPACETIME</div>
+          <div class="row"><label for="spin">SPIN</label><output aria-live="off" id="spin-out" for="spin">0.720</output></div>
+          <input id="spin" type="range" min="0" max="0.998" step="0.001" value="0.82" />
+        </section>
+
+        <section class="block" aria-labelledby="view-label">
+          <div class="block-label" id="view-label">VIEW</div>
+          <div class="row"><label for="inclination">INCLINATION</label><output aria-live="off" id="inclination-out" for="inclination">83.0°</output></div>
+          <input id="inclination" type="range" min="2" max="178" step="1" value="82" />
+          <div class="row"><label for="fov">FIELD OF VIEW</label><output aria-live="off" id="fov-out" for="fov">46.0°</output></div>
+          <input id="fov" type="range" min="15" max="90" step="1" value="40" />
+        </section>
+
+        <section class="block" aria-labelledby="disk-label">
+          <div class="block-label" id="disk-label">ACCRETION DISK</div>
+          <div class="row"><label for="disk-inner">INNER EDGE</label><output aria-live="off" id="disk-inner-out" for="disk-inner">—</output></div>
+          <input id="disk-inner" type="range" min="1" max="30" step="0.1" value="2.8" />
+          <div class="row"><label for="disk-outer">OUTER EDGE</label><output aria-live="off" id="disk-outer-out" for="disk-outer">20.0 M</output></div>
+          <input id="disk-outer" type="range" min="4" max="40" step="0.1" value="20" />
+          <div class="row"><label for="temperature">TEMPERATURE</label><output aria-live="off" id="temperature-out" for="temperature">4200 K</output></div>
+          <input id="temperature" type="range" min="1500" max="20000" step="50" value="3400" />
+          <div class="row"><label for="exposure">EXPOSURE</label><output aria-live="off" id="exposure-out" for="exposure">+0.35 EV</output></div>
+          <input id="exposure" type="range" min="-3" max="3" step="0.05" value="0.1" />
+        </section>
+
+        <section class="block" aria-labelledby="render-label">
+          <div class="block-label" id="render-label">RENDER</div>
+          <div class="row"><label for="quality">QUALITY</label><output aria-live="off" id="quality-out" for="quality">0.62</output></div>
+          <input id="quality" type="range" min="0" max="1" step="0.01" value="0.62" />
+        </section>
+
+        <section class="block toggles" aria-label="Display options">
+          <label class="switch">
+            <input id="doppler" type="checkbox" checked />
+            <span class="switch-label">DOPPLER</span>
+            <span class="switch-state" id="doppler-out">ON</span>
+          </label>
+          <label class="switch">
+            <input id="disk" type="checkbox" checked />
+            <span class="switch-label">DISK</span>
+            <span class="switch-state" id="disk-out">ON</span>
+          </label>
+          <label class="switch">
+            <input id="grid" type="checkbox" />
+            <span class="switch-label">CELESTIAL GRID</span>
+            <span class="switch-state" id="grid-out">OFF</span>
+          </label>
+          <label class="switch">
+            <input id="motion" type="checkbox" checked />
+            <span class="switch-label">MOTION</span>
+            <span class="switch-state" id="motion-out">ON</span>
+          </label>
+        </section>
+
+        <div class="actions">
+          <button id="export" class="outline-button" type="button">EXPORT PNG</button>
+          <button id="copy-link" class="outline-button" type="button">COPY LINK</button>
+        </div>
+        <p class="fineprint">
+          Null geodesics are integrated in Cartesian Kerr–Schild coordinates.
+          The disk is a thin, semi-transparent Shakura–Sunyaev model. All figures are in G = c = M = 1.
+        </p>
+      </aside>
+
+      <div id="error" class="error" role="alert" hidden>
+        <div class="error-inner">
+          <div class="error-title">WEBGL2 UNAVAILABLE</div>
+          <p>
+            This renderer needs WebGL2 with renderable half-float textures. Enable hardware
+            acceleration or open the page in a current desktop browser.
+          </p>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
